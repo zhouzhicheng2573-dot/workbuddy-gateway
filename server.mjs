@@ -7,7 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { loadConfig, getLastConfigIssues, paths, siteKeys, authKeys, primaryKey, ROOT } from './src/config.mjs';
+import { loadConfig, getLastConfigIssues, paths, siteKeys, authKeys, primaryKey, ROOT, getConfigDir } from './src/config.mjs';
 import { getAuth, isLoggedIn } from './src/auth.mjs';
 import { handleChatCompletions, handleModels } from './src/openai.mjs';
 import { handleResponses } from './src/responses.mjs';
@@ -86,7 +86,9 @@ const CONSOLE_TOKEN = loadOrCreateConsoleToken();
  * 读写失败一律降级为「本次进程内有效」，绝不能因为 token 文件写不了就启动不了。
  */
 function loadOrCreateConsoleToken() {
-  const tokenFile = path.join(ROOT, 'console-token.json');
+  // 用配置目录而不是 ROOT：测试把 WB_CONFIG_DIR 指到临时目录时，
+  // 会话令牌不该再落进仓库根（否则 `npm test` 会污染工作区）。
+  const tokenFile = path.join(getConfigDir(), 'console-token.json');
   try {
     const raw = fs.readFileSync(tokenFile, 'utf8');
     const j = JSON.parse(raw);
