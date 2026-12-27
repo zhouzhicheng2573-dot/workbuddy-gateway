@@ -24,6 +24,7 @@ import { getCatalog, mergedModels, parseMultiplier } from './router.mjs';
 import { openChat, queryCredit, classifyFrame, upstreamErrorMessage, supportsCreditQuery } from './upstream.mjs';
 import { startLogin, pollLogin } from './device-login.mjs';
 import { checkinStatus as traeCheckinStatus, doCheckin as traeDoCheckin } from './trae-checkin.mjs';
+import { resetTraeCredential } from './trae-openai.mjs';
 import { usageSnapshot, resetUsage, flushUsage, recordBalance } from './usage.mjs';
 import { recentLogs, warn } from './log.mjs';
 import { sendJson } from './util.mjs';
@@ -650,6 +651,13 @@ export async function handleConsoleApi(ctx) {
         }
       } catch { /* 同步失败不影响本站点 */ }
     }
+
+    // 凭证换了之后必须清掉内存缓存：TraeCredential 会被 credCache 长期持有，
+    // 不清的话旧 token 会一直用到过期，过期后又因为缺 refresh_token 直接 401。
+    try {
+      resetTraeCredential(site);
+      if (cfg.sites[other]?.kind === 'trae') resetTraeCredential(other);
+    } catch { /* 清缓存失败不影响导入 */ }
 
     warn(
       `[${site}] 已通过粘贴凭证添加账号 ${saved.id}（uid=${uid || '?'}，device密钥=${

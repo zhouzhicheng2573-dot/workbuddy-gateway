@@ -471,13 +471,25 @@ async function 改派到有额度的站点(cfg, 站点, 模型) {
 export async function resolveTarget(cfg, requestedModel) {
   let target = await resolveTargetInner(cfg, requestedModel);
 
-  const 改派站点 = await 改派到有额度的站点(cfg, target.site, target.model);
-  if (改派站点) {
+  // 显式写成 `站点/模型` 时，用户就是在指定站点。strictSitePrefix 打开后
+  // 不再跨站改派、也不再跨站降级 —— 否则「选了国际版，却扣了国内版积分」，
+  // 账目对不上，用户也看不出请求被换到了哪。
+  const 显式前缀 = splitPrefix(cfg, String(requestedModel || '').trim());
+  if (cfg.strictSitePrefix && 显式前缀) {
+    target = { ...target, fallback: null };
     warn(
-      `[${target.site}] 该站点当前没有可用账号，直接改派到 ${改派站点}（模型 ${target.model}）`
-      + `，不再先撞一次失败`,
+      `[${target.site}] 显式指定了站点（strictSitePrefix），不跨站改派/降级；`
+      + `若该站点当前不可用会直接报错`,
     );
-    target = { ...target, site: 改派站点, fallback: await computeFallback(cfg, 改派站点, target.model) };
+  } else {
+    const 改派站点 = await 改派到有额度的站点(cfg, target.site, target.model);
+    if (改派站点) {
+      warn(
+        `[${target.site}] 该站点当前没有可用账号，直接改派到 ${改派站点}（模型 ${target.model}）`
+        + `，不再先撞一次失败`,
+      );
+      target = { ...target, site: 改派站点, fallback: await computeFallback(cfg, 改派站点, target.model) };
+    }
   }
 
   try {
