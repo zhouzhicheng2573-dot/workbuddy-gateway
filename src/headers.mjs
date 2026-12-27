@@ -28,6 +28,26 @@ export function chatHeaders(site, auth) {
   else h['X-No-Enterprise-Id'] = '1';
   if (auth.domain) h['X-Domain'] = auth.domain;
   else h['X-No-Department-Info'] = '1';
+  // WorkBuddy 桌面客户端通道：上游按 X-IDE-Type/X-IDE-Version/X-Private-Data 等头
+  // 校验调用来源，只带 CLI UA 会被判 11128 "request illegal"（即使 token 正确）。
+  if (site.desktopClient) {
+    const ver = site.clientVersion || '5.13.4';
+    const hex = (n) => crypto.randomBytes(n).toString('hex');
+    h['User-Agent'] = `WorkBuddy/${ver}`;
+    h['X-IDE-Type'] = 'WorkBuddy';
+    h['X-IDE-Name'] = 'WorkBuddy';
+    h['X-IDE-Version'] = ver;
+    h['X-Private-Data'] = 'true';
+    h['X-Product'] = site.product || 'SaaS';
+    h['x-codebuddy-request'] = '1';
+    h['X-Agent-Intent'] = 'craft';
+    h['X-Agent-Purpose'] = 'conversation';
+    h['X-Conversation-ID'] = crypto.randomUUID();
+    h['X-Conversation-Request-ID'] = crypto.randomUUID();
+    h['X-Conversation-Message-ID'] = crypto.randomUUID();
+    h['traceparent'] = `00-${hex(16)}-${hex(8)}-01`;
+    h['b3'] = `${hex(16)}-${hex(8)}-1-${hex(8)}`;
+  }
   return h;
 }
 
